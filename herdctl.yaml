@@ -1,0 +1,27 @@
+# herdctl fleet configuration
+#
+# Usually this file lives outside your project directory and defines a fleet of agents,
+# but as an example, here is what your herdctl.yaml could look like to run this one agent
+# by itself.
+#
+# Because we want our garden agent to be able to push its own git changes, we give it a
+# minimally-privileged GITHUB_TOKEN that allows it the appropriate access to this one repo.
+#
+# So long as GARDEN_GITHUB_TOKEN is set in the .env file, the agent in the container will
+# have access to the `gh` cli and will already have the underlying git binary authed the
+# same way.
+#
+# Run `herdctl start` to start all agents.
+
+version: 1
+
+fleet:
+  name: home
+  description: all my home agents
+
+agents:
+  - path: ./herdctl-agent.yaml # garden agent
+    overrides:
+      docker:
+        env: # cannot set env vars directly in agent configs lest they edit it themselves and break free
+          GITHUB_TOKEN: "${GARDEN_GITHUB_TOKEN}"

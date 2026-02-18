@@ -1,0 +1,73 @@
+name: garden
+description: Helps with my garden
+
+# Use CLI runtime to use Claude Max tokens instead of Anthropic API key
+runtime: cli
+
+# our agent runs inside a docker container for security
+docker:
+  enabled: true
+
+# schedules for our agent - see https://herdctl.dev/guides/schedules/ for more information
+# one runs every 72 hours and alerts us about weather-related issues
+# the other runs on the first day of each month and gives us a preview of what's in store this month
+# each results in a Discord notification to the configured channel (via the after_run hook)
+schedules:
+  weather:
+    type: interval
+    interval: 72h # every 72 hours
+    prompt: |
+      Give me a weather report for the next 7 days.
+      Rather than break it down day by day, give me a summary of what the weather will be like this week.
+      For example, "Sunny in the 80s until Wednesday, then expect rain most afternoons and a cold front moving in on Saturday."
+      Look at your .md files in this project and decide if any of my garden needs attention based on the weather.
+      If it does, be sure to mention it in your final message.
+  monthly_preview:
+    type: cron
+    expression: "0 9 1 * *"  # 9 AM on the 1st of each month
+    prompt: |
+      Give me a preview of what is in store this coming month. Refer to our various .md files in this project to refresh
+      your memory of our garden, its patterns and rhythms, and any other relevant context.
+
+      If there are things we should be doing this month, like planting seeds or cutting back or whatever it might be,
+      please give me a list of them in your response. Don't give me generic gardening advice - I want tailored advice for
+      our garden. If there is nothing to do in a given month, that's fine, just say so.
+
+# Post-run hooks - notify Discord when scheduled jobs complete
+hooks:
+  after_run:
+    - type: discord
+      channel_id: "${DISCORD_CHANNEL_ID}"
+      bot_token_env: GARDEN_DISCORD_BOT_TOKEN
+      when: 'job.scheduleName' # only notify for scheduled jobs, not for on-demand runs
+
+# 2-way chatbot settings for our agent - see https://herdctl.dev/guides/discord-quick-start/ to set up your own
+chat:
+  discord:
+    bot_token_env: GARDEN_DISCORD_BOT_TOKEN
+    session_expiry_hours: 24
+    guilds:
+      - id: "${DISCORD_GUILD_ID}"
+        channels:
+          - id: "${DISCORD_CHANNEL_ID}"
+            name: "#garden"
+            mode: mention
+            context_messages: 10
+    dm:
+      enabled: true
+      mode: auto
+
+# locked-down permissions for our agent - see https://herdctl.dev/guides/permissions/ for more information
+allowed_tools:
+  - Read
+  - Glob
+  - Grep
+  - Edit
+  - Write
+  - Bash
+  - WebSearch
+  - WebFetch
+  - Glob
+  - Grep
+  - Bash(git)
+  - Bash(gh)
